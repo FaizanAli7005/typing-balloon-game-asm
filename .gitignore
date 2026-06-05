@@ -1,0 +1,8 @@
+*.com
+*.exe
+*.obj
+*.lst
+*.map
+*.bin
+.DS_Store
+Thumbs.db
