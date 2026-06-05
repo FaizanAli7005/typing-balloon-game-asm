@@ -87,19 +87,19 @@ music_on db 0
 music_on_msg db '[MUSIC:ON] ', 0
 music_off_msg db '[MUSIC:OFF]', 0
 
-points dw 0                 ; Player ka score yahan store hota hai
-seed dw 0                   ; Random number generate karne ke liye shuru ki value
-last_tick dw 0              ; Aakhri baar system clock tick kab hua, time synchronise krne ke liye
-spawn_timer db 0            ; Balloon spawn hone ki frequency control karta hai
-move_timer db 0             ; Balloons ke uper jane ki speed control karta hai
-time_remaining dw 120       ; Game ka baqi waqt
-tick_counter db 0           ; System clock ticks count karta hai (har 18.2 ticks pe 1 second)
-difficulty db 1             ; diff set hoti (1=Easy, 2=Hard)
+points dw 0                 ; Stores the player's current score
+seed dw 0                   ; Initial seed used for pseudo-random values
+last_tick dw 0              ; Last system clock tick used for timing synchronization
+spawn_timer db 0            ; Controls balloon spawn frequency
+move_timer db 0             ; Controls upward balloon movement speed
+time_remaining dw 120       ; Remaining game time in seconds
+tick_counter db 0           ; Counts BIOS ticks, approximately 18.2 per second
+difficulty db 1             ; Difficulty setting: 1 = Easy, 2 = Hard
 combo_count db 0            
 last_hit_time dw 0          
-cloud_pos dw 10, 40, 70     ; Teen badlon ki horizontal x positions
-cloud_counter db 0          ; Badlon ki movement spd k liye counter
-cloud_index db 0            ; Badlon ko draw krte waqt loop ka index
+cloud_pos dw 10, 40, 70     ; Horizontal positions for the three clouds
+cloud_counter db 0          ; Counter used to control cloud movement speed
+cloud_index db 0            ; Loop index used while drawing clouds
 dark_mode db 0              
 sky_color db 3Bh           
 red_color db 3Ch            
@@ -107,16 +107,16 @@ green_color db 3Ah
 yellow_color db 3Eh         
 cloud_color db 3Fh           
 
-max_balloons equ 5          ; Aik waqt pe screen pe max 5 balloons ae ge
-balloons db 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0 ; 5 balloons, har aik 5 bytes leta hai
+max_balloons equ 5          ; Maximum active gameplay balloons on screen
+balloons db 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0 ; 5 balloons, 5 bytes each
 
-max_deco_balloons equ 6     ; deco wale max 6 balloons
-deco_balloons db 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0 ; bloon data (state, x, y, letter, color)
-deco_spawn_timer db 0       ; balloon kab spawn hoga, uski timing
-deco_move_timer db 0        ; balloon ki uper jane ki speed
-deco_last_tick dw 0         ; timers ke liye system tick synchronize karta hai
+max_deco_balloons equ 6     ; Maximum decorative balloons
+deco_balloons db 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0 ; Decorative balloon data: state, x, y, letter, color
+deco_spawn_timer db 0       ; Controls decorative balloon spawn timing
+deco_move_timer db 0        ; Controls decorative balloon movement speed
+deco_last_tick dw 0         ; Synchronizes decorative timers with the system clock
 
-star_positions db 10,2, 20,3, 35,2, 50,4, 65,3, 15,4, 40,2, 55,3, 70,4, 25,2, 45,3, 60,2, 5,3, 30,4, 75,2 ; Sitaron ki (X, Y) positions (Dark Mode mein use hota hai)
+star_positions db 10,2, 20,3, 35,2, 50,4, 65,3, 15,4, 40,2, 55,3, 70,4, 25,2, 45,3, 60,2, 5,3, 30,4, 75,2 ; Star X/Y positions used in dark mode
 
 resume1_msg db '  R - RESUME ', 0
 resume2_msg db '  E - EXIT    ', 0
@@ -150,16 +150,16 @@ show_splash_screen:
 splash_delay:
     push cx
     mov ah, 00h
-    int 1Ah ;system time dx mai load hogia
+    int 1Ah ; Load the current BIOS clock tick into DX
     mov bx, dx
 splash_wait:
     mov ah, 00h
-    int 1Ah ; aik tick ka wait horha hai
+    int 1Ah ; Wait for one BIOS clock tick
     sub dx, bx
     cmp dx, 1
     jl splash_wait
     pop cx
-    loop splash_delay ; 18 ticks tk ye chle ga, 1 second krne k lie bascally
+    loop splash_delay ; Wait for roughly one second across 18 ticks
     
     call fade_splash
     
@@ -185,7 +185,7 @@ splash_bg_loop:
     mov bl, 3Bh
     push cx
     mov cx, 80
-    int 10h ;int 10 service 9 use ki bg ko cyan blue krne k lie, char and attr
+    int 10h ; Fill the row with a cyan-blue background using BIOS video service 09h
     pop cx
     inc dh
     loop splash_bg_loop
@@ -203,7 +203,7 @@ display_splash:
     mov dh, 5
     mov dl, 0
     call set_cursor
-    mov dx, splash_line1 ;int 10 service 2, y in dh, x in dl, txt string dx mai, weite to cusror
+    mov dx, splash_line1 ; Print text at the cursor position
     call print_string
     
     mov dh, 6
@@ -286,7 +286,7 @@ fade_row_loop:
     mov bl, 30h
     push cx
     mov cx, 80
-    int 10h ;int 10 service 9 ke through bg black + space implement horha, 80 80 krke, tke aik fade out effect ae, rpts 3 times 
+    int 10h ; Fill rows with spaces and black background for a simple fade effect
     pop cx
     
     inc dh
@@ -300,7 +300,7 @@ fade_wait_tick:
     mov ah, 00h
     int 1Ah
     sub dx, bx
-    cmp dx, 1 ; 1 tick ke diff se fade out krne ki koshish ki for smooth transition
+    cmp dx, 1 ; Use a one-tick delay to smooth the fade effect
     jl fade_wait_tick
     
     pop cx
@@ -320,16 +320,16 @@ init_deco_balloons:
     mov cx, max_deco_balloons
     mov bx, 0
 clear_deco_loop:
-    mov byte [deco_balloons + bx], 0 ;staus inactive for each balloon
+    mov byte [deco_balloons + bx], 0 ; Mark each decorative balloon as inactive
     add bx, 5
     loop clear_deco_loop
     
     mov byte [deco_spawn_timer], 0
-    mov byte [deco_move_timer], 0 ;  timers reset
+    mov byte [deco_move_timer], 0 ; Reset movement timer
     
     mov ah, 00h
     int 1Ah
-    mov [deco_last_tick], dx ;int 1ah service 0 ke thru decolasttick mai curr sys tick dali sys clock ke sth sync krne k lie
+    mov [deco_last_tick], dx ; Store current system tick for timer synchronization
     
     pop cx
     pop bx
@@ -348,14 +348,14 @@ find_deco_slot:
     cmp byte [deco_balloons + bx], 0 
     je deco_slot_found
     add bx, 5
-    loop find_deco_slot ;state inactive wli slot dhoond
-    jmp deco_spawn_exit ; agr inactive jga nhi milli tou exit
+    loop find_deco_slot ; Search for an inactive decorative balloon slot
+    jmp deco_spawn_exit ; Exit if no inactive slot is available
 
 deco_slot_found:
-    mov byte [deco_balloons + bx], 1 ;status acive
-    mov byte [deco_balloons + bx + 2], 22 ;y ko 22 green se upr 
+    mov byte [deco_balloons + bx], 1 ; Mark slot as active
+    mov byte [deco_balloons + bx + 2], 22 ; Start above the grass line
     
-    call get_random ;x pos k lie 
+    call get_random ; Generate X position
     and al, 0Fh
     cmp al, 8
     jl left_side
@@ -377,7 +377,7 @@ deco_x_ok:
     add ah, 'A'
     mov byte [deco_balloons + bx + 3], ah
     
-    call get_random ;radnom letter k lie
+    call get_random ; Generate random letter
     xor ah, ah
     mov cl, 3
     div cl
@@ -404,13 +404,13 @@ deco_move_loop:
     jne next_deco_move
     
     push bx
-    call clear_deco_balloon ;agr y coord update hogia ho tou prev jga se erase krne k lie
+    call clear_deco_balloon ; Erase previous position before movement
     pop bx
     
-    dec byte [deco_balloons + bx + 2] ;y coord dec to move up 
+    dec byte [deco_balloons + bx + 2] ; Decrease Y coordinate to move upward
     
     cmp byte [deco_balloons + bx + 2], 1
-    jg redraw_deco ;agr visible hai tou use new up position pe draw kro
+    jg redraw_deco ; Redraw if still visible
     
     mov byte [deco_balloons + bx], 0
     jmp next_deco_move
@@ -435,15 +435,15 @@ draw_deco_balloon:
     push si
     push di
     push bx
-	;array se val uthao for x y clr rand letter aur ussi hisab se call req function
+	; Load x, y, color, and letter from the balloon array before drawing
     
-    mov dl, [deco_balloons + bx + 1] ;x
-    mov dh, [deco_balloons + bx + 2] ;y
+    mov dl, [deco_balloons + bx + 1] ; X coordinate
+    mov dh, [deco_balloons + bx + 2] ; Y coordinate
     
     cmp dh, 22
     jge deco_too_high
     
-    mov al, [deco_balloons + bx + 3] ;rand lett
+    mov al, [deco_balloons + bx + 3] ; Random letter
     mov di, b_line2
     mov [di+2], al
     
@@ -453,7 +453,7 @@ draw_deco_balloon:
     je draw_deco_red
     cmp al, 2
     je draw_deco_green
-    cmp al, 3 ;col selection
+    cmp al, 3 ; Select color variant
     je draw_deco_yellow
     jmp deco_draw_done
 
@@ -575,7 +575,7 @@ clear_deco_balloon:
     push dx
     push cx
     push bx
-	;5 dfa loop kra via int service 9 to replace 5 lines of baloon body with space and sky clr mode attr
+	; Replace all five balloon rows with spaces using the current sky attribute
     
     mov dl, [deco_balloons + bx + 1]
     mov dh, [deco_balloons + bx + 2]
@@ -619,20 +619,20 @@ update_deco_balloons:
     
     mov ah, 00h
     int 1Ah
-    cmp dx, [deco_last_tick];if deco last tick change ki value change hui wi by retrieving curr tick value then update it
+    cmp dx, [deco_last_tick]; Update decorative animation only when the BIOS tick changes
     je deco_update_done
     
     mov [deco_last_tick], dx
     
     inc byte [deco_spawn_timer]
-    cmp byte [deco_spawn_timer], 15 ; if 15 ticks hojae new baloon spawn krwao
+    cmp byte [deco_spawn_timer], 15 ; Spawn a new decorative balloon after 15 ticks
     jl check_deco_move
     mov byte [deco_spawn_timer], 0
     call spawn_deco_balloon
 
 check_deco_move:
     inc byte [deco_move_timer]
-    cmp byte [deco_move_timer], 4; balloon speed control, 4 ticks ke bd 1 pos update
+    cmp byte [deco_move_timer], 4; Move decorative balloons once every 4 ticks
     jl deco_update_done
     mov byte [deco_move_timer], 0
     call move_deco_balloons
@@ -664,9 +664,9 @@ menu_wait_input:
     jz menu_wait_input
     
     mov ah, 00h
-    int 16h ; input capture krni hai
+    int 16h ; Capture keyboard input
     
-	;menu inputs ke against chk kro
+	; Check the selected menu input
     cmp al, '9'
     je toggle_music_menu
     cmp al, '1'
@@ -1212,7 +1212,7 @@ skip_cloud_move:
     mov al, 20
     cmp byte [difficulty], 2
     jne check_spawn_limit
-    mov al, 18 ;easy k lie per 20ticks spawn, and hard k lie per 18  ticks
+    mov al, 18 ; Easy uses slower spawning; hard uses an 18-tick spawn interval
     
 check_spawn_limit:
     cmp byte [spawn_timer], al
@@ -1226,7 +1226,7 @@ check_move:
     mov al, 4
     cmp byte [difficulty], 2
     jne check_move_limit
-    mov al, 3 ;up speed per 4 ticks 1 y dec hoga and hard k lie per 3 ticks 1 y dec hoga
+    mov al, 3 ; Easy moves every 4 ticks; hard moves every 3 ticks
     
 check_move_limit:
     cmp byte [move_timer], al
@@ -1292,7 +1292,7 @@ green_ok:
     xor ah, ah
     xor bh, bh
     mov bl, [combo_count]
-    mul bl;combo cntr
+    mul bl; Apply combo multiplier
     add [points], ax
     call update_score
     jmp exit_hit
@@ -1343,7 +1343,7 @@ play_pop_sound:
     push bx
     push cx
     push dx
-	;port 42 and 43 and 61 use horhe
+	; Use PIT ports 42h/43h and speaker port 61h for sound
     
     mov al, 182
     out 43h, al
@@ -1380,7 +1380,7 @@ play_bg_music:
     
     xor ah, ah
     mov al, [bg_music_index]
-    cmp al, 42;agr while looping music 42 ho tou reset it to 0 as notes repeat honge
+    cmp al, 42; Reset music index after the note sequence ends
     jl music_valid
     mov byte [bg_music_index], 0
     
@@ -1664,8 +1664,8 @@ p_col_loop:
     push dx
     mov ah, 03h
     mov bh, 0
-    int 10h;int 10 service 3 read curr sursor pos
-    inc dl;inc col
+    int 10h; Read current cursor position
+    inc dl; Move to next column
     mov ah, 02h
     int 10h
     pop dx
@@ -1740,7 +1740,7 @@ skip_clear_line:
     loop clear_loop_b
     
     call draw_stars
-    call draw_clouds;agr balloon del krne se uske neeche starts ya clouds hurt hue hon unke lie 
+    call draw_clouds; Restore any clouds affected by clearing a balloon
     
 skip_clear:
     pop si
@@ -1812,7 +1812,7 @@ cloud_move_loop:
     mov ax, [cloud_pos + bx]
     
     cmp ax, 80
-    jge reset_cloud;screen end pe ponch jae tou reset via x=0
+    jge reset_cloud; Reset cloud position after it reaches the screen edge
     
     push bx
     push ax
@@ -1938,7 +1938,7 @@ draw_game_ui:
     mov dl, 1
     call set_cursor
     mov dx, score_label
-    mov bl, 70h;greyish color scor and baaki shit k lie
+    mov bl, 70h; Gray UI attribute for score and status labels
     call print_button_text
     
     mov dh, 1
@@ -1967,7 +1967,7 @@ update_score:
     mov si, score_text
     add si, 4
     
-    mov cx, 5;div by 10 for 5 times, phir add 0 tke ascii mai convert hojae then st buff mai krke si dec krde, r se l conv krne k lie in short
+    mov cx, 5; Convert the score to a 5-digit ASCII buffer from right to left
 u_s_loop:
     xor dx, dx
     mov bx, 10
@@ -1998,7 +1998,7 @@ update_combo:
     push bx
     
     mov al, [combo_count]
-    add al, '0';whi same ascii conv k lie
+    add al, '0'; Convert digit to ASCII
     mov [combo_text], al
     
     mov dh, 1
@@ -2026,7 +2026,7 @@ update_timer:
     mov si, timer_text
 
     xor dx, dx
-    mov bx, 60; cont div by 60 quotient is mins and rem is secs rem
+    mov bx, 60; Divide seconds by 60 to get minutes and remaining seconds
     div bx
 
     push dx
@@ -2036,13 +2036,13 @@ update_timer:
     div bl
 
     add al, '0'
-    mov [si+0], al;mins formatting
+    mov [si+0], al; Format minutes
     add ah, '0'
     mov [si+1], ah
 
     pop ax
     xor dx, dx
-    mov cx, 10;secs formatting
+    mov cx, 10; Format seconds
     div cx
 
     add al, '0'
@@ -2087,12 +2087,12 @@ get_random:
 
 clear_screen:
     mov ah, 00h
-    mov al, 03h;
+    mov al, 03h; Text mode 80x25
     int 10h
     ret
 
 set_cursor:
-    mov ah, 02h; specified r and c pe jane k lie
+    mov ah, 02h; Move cursor to the specified row and column
     mov bh, 0
     int 10h
     ret
@@ -2105,7 +2105,7 @@ p_str_loop:
     lodsb
     cmp al, 0
     je p_str_done
-    mov ah, 0Eh; each char one by one print hoga of a null terminated string
+    mov ah, 0Eh; Print each character from a null-terminated string
     int 10h
     jmp p_str_loop
 p_str_done:
@@ -2213,7 +2213,7 @@ game_over_screen:
     mov dl, 31
     call set_cursor
     mov dx, final_score_msg
-    mov bl, 0Eh; to print all chars of null trminated str
+    mov bl, 0Eh; Attribute used while printing final score text
     call print_button_text
     
     mov ax, [points]
@@ -2221,7 +2221,7 @@ game_over_screen:
     add si, 4
     
     mov cx, 5
-fmt_final:;update_score wa logic use krke final score k lie
+fmt_final:; Reuse score-formatting logic for the final score
     xor dx, dx
     mov bx, 10
     div bx

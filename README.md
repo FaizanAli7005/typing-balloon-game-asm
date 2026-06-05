@@ -1,34 +1,44 @@
 # Typing Balloon Game - 8086 Assembly
 
-DOS-style typing game written in 8086 assembly language. Balloons rise on screen with letters inside them, and the player types the matching key to pop the correct balloon before time runs out.
+A DOS-style typing game written in 8086 assembly language. Balloons appear with letters inside them, and the player types the matching key to pop each balloon before the timer runs out.
 
-## Highlights
+This project was built for a Computer Organization and Assembly Language (COAL) course project. It demonstrates low-level game programming concepts using BIOS interrupts, direct timing logic, keyboard input handling, text-mode graphics, and PC speaker sound.
 
-- 8086 real-mode `.COM` program with `org 0x0100`.
-- Keyboard-driven gameplay using BIOS keyboard interrupts.
-- Text-mode graphics using BIOS video interrupts.
-- Difficulty selection with Easy and Hard modes.
-- Light and dark visual themes.
-- Score, timer, combo multiplier, pause/resume, restart, and exit flows.
-- Decorative clouds, stars, balloon animations, splash screen, instruction screen, and game-over screen.
-- PC speaker background music toggle.
+## Features
 
-## Tech Stack
+- 8086 real-mode `.COM` program using `org 0x0100`
+- Main menu, splash screen, instructions screen, pause screen, and game-over screen
+- Easy and Hard difficulty modes
+- Light and dark visual themes
+- Score, countdown timer, combo multiplier, restart, resume, and exit flows
+- Animated balloons, decorative clouds, stars, and themed backgrounds
+- Keyboard input through BIOS keyboard interrupts
+- Text-mode drawing through BIOS video interrupts
+- PC speaker pop sound and optional background music
 
-- 8086 Assembly
-- BIOS interrupts
+## Technical Focus
+
+- BIOS interrupts: `int 10h`, `int 16h`, `int 1Ah`, and `int 21h`
 - DOS `.COM` executable format
-- DOSBox-compatible runtime
+- Timer-based spawning and movement
+- Pseudo-random balloon placement and letters
+- State-driven menu and gameplay flow
+- Manual score/timer formatting in assembly
+
+## Requirements
+
+- NASM or another assembler that can produce a flat binary
+- DOSBox, DOSBox-X, or a compatible DOS runtime
 
 ## Build
-
-If using NASM:
 
 ```bash
 nasm -f bin typing_balloon_game.asm -o typing_balloon_game.com
 ```
 
-Then run the generated `.COM` file in DOSBox:
+## Run
+
+Mount the project folder in DOSBox and run the generated `.COM` file:
 
 ```text
 typing_balloon_game.com
@@ -38,16 +48,29 @@ typing_balloon_game.com
 
 | Action | Key |
 | --- | --- |
+| Start / menu selection | `1`, `2`, `3` |
 | Pop balloon | Matching letter shown inside balloon |
-| Pause | `Esc` |
+| Pause game | `Esc` |
 | Toggle music | `9` |
-| Resume | `R` |
+| Resume from pause | `R` |
 | Exit to menu | `E` |
 
-## Notes
+## Project Structure
 
-This was built as a systems/programming project to practice low-level screen drawing, keyboard input, timer logic, pseudo-random spawning, and state management without a high-level game engine.
+```text
+.
+|-- typing_balloon_game.asm
+|-- README.md
+|-- LICENSE
+`-- .gitignore
+```
+
+## Course Context
+
+This repository includes the COAL context because the game is intentionally implemented at a low level, using assembly language and BIOS services instead of a high-level game engine.
 
 ## Author
 
-Muhammad Faizan Ali, BSCS student at FAST NUCES Lahore.
+Muhammad Faizan Ali
+
+BSCS student, FAST NUCES Lahore

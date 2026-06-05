@@ -4,5 +4,9 @@
 *.lst
 *.map
 *.bin
+*.bak
+*.tmp
+.vscode/
+.vs/
 .DS_Store
 Thumbs.db
